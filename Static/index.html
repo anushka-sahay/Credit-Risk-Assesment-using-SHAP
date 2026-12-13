@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Creditscope – loan default risk</title>
+  <meta name="description" content="Estimate the probability that a loan applicant defaults, using a trained credit risk model.">
+  <meta name="theme-color" content="#EDF0F4">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230E2630'/%3E%3Cpath d='M6 22a10 10 0 0 1 20 0' fill='none' stroke='%233DD6A3' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M16 22l5-8' stroke='%23fff' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="bar">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0E2630"/>
+          <path d="M6 22a10 10 0 0 1 20 0" fill="none" stroke="#3DD6A3" stroke-width="3" stroke-linecap="round"/>
+          <path d="M16 22l5-8" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <span>Creditscope</span>
+      </div>
+      <div class="status" id="status" data-s="connecting" role="status">
+        <i aria-hidden="true"></i><span id="statusText">Connecting to model</span>
+      </div>
+    </header>
+
+    <main class="stage">
+
+      <!-- ============ Application form ============ -->
+      <section class="sheet" aria-labelledby="formTitle">
+        <div class="sheet-head">
+          <div>
+            <h1 id="formTitle">Loan application</h1>
+            <p class="lede">Enter the applicant and loan details. The model returns a probability of default and checks it against its tuned decision cut-off.</p>
+          </div>
+        </div>
+
+        <div class="examples">
+          <span>Try an example</span>
+          <button type="button" class="chip-btn" data-example="low">Low-risk applicant</button>
+          <button type="button" class="chip-btn" data-example="high">High-risk applicant</button>
+        </div>
+
+        <form id="form" novalidate autocomplete="off">
+
+          <section class="group" aria-labelledby="gApplicant">
+            <h3 class="group-title" id="gApplicant">Applicant</h3>
+            <div class="fields">
+
+              <div class="field">
+                <div class="label-row"><label for="person_age">Age</label></div>
+                <div class="control has-suffix">
+                  <input id="person_age" name="person_age" type="number" inputmode="numeric" min="18" max="100" step="1" required placeholder="e.g. 29" aria-describedby="err-person_age">
+                  <span class="affix suffix">yrs</span>
+                </div>
+                <p class="err" id="err-person_age"></p>
+              </div>
+
+              <div class="field">
+                <div class="label-row"><label for="person_income">Annual income</label></div>
+                <div class="control has-prefix">
+                  <span class="affix prefix">$</span>
+                  <input id="person_income" name="person_income" type="number" inputmode="decimal" min="1" step="any" required placeholder="e.g. 54000" data-msg="Enter an income greater than 0." aria-describedby="err-person_income">
+                </div>
+                <p class="err" id="err-person_income"></p>
+              </div>
+
+              <div class="field">
+                <div class="label-row"><label for="person_home_ownership">Home ownership</label></div>
+                <div class="control">
+                  <select id="person_home_ownership" name="person_home_ownership" required aria-describedby="err-person_home_ownership">
+                    <option value="" selected disabled>Select</option>
+                    <option value="RENT">Rent</option>
+                    <option value="OWN">Own</option>
+                    <option value="MORTGAGE">Mortgage</option>
+                    <option value="OTHER">Other</option>
+                  </select>
+                </div>
+                <p class="err" id="err-person_home_ownership"></p>
+              </div>
+
+              <div class="field">
+                <div class="label-row"><label for="person_emp_length">Employment length</label></div>
+                <div class="control has-suffix">
+                  <input id="person_emp_length" name="person_emp_length" type="number" inputmode="decimal" min="0" max="60" step="any" required placeholder="e.g. 4" aria-describedby="err-person_emp_length">
+                  <span class="affix suffix">yrs</span>
+                </div>
+                <p class="err" id="err-person_emp_length"></p>
+              </div>
+
+              <div class="field">
+                <div class="label-row"><label for="cb_person_cred_hist_length">Credit history length</label></div>
+                <div class="control has-suffix">
+                  <input id="cb_person_cred_hist_length" name="cb_person_cred_hist_length" type="number" inputmode="numeric" min="0" max="60" step="1" required placeholder="e.g. 6" aria-describedby="err-cb_person_cred_hist_length">
+                  <span class="affix suffix">yrs</span>
+                </div>
+                <p class="err" id="err-cb_person_cred_hist_length"></p>
+              </div>
+
+              <div class="field">
+                <div class="label-row"><span class="label" id="lbl-default">Previous default on file</span></div>
+                <div class="seg" role="radiogroup" aria-labelledby="lbl-default">
+                  <input class="sr" type="radio" id="def_n" name="cb_person_default_on_file" value="N" checked>
+                  <label for="def_n">No</label>
+                  <input class="sr" type="radio" id="def_y" name="cb_person_default_on_file" value="Y">
+                  <label for="def_y">Yes</label>
+                </div>
+                <p class="err" id="err-cb_person_default_on_file"></p>
+              </div>
+
+            </div>
+          </section>
+
+          <section class="group" aria-labelledby="gLoan">
+            <h3 class="group-title" id="gLoan">Loan</h3>
+            <div class="fields">
+
+              <div class="field">
+                <div class="label-row"><label for="loan_intent">Purpose</label></div>
+                <div class="control">
+                  <select id="loan_intent" name="loan_intent" required aria-describedby="err-loan_intent">
+                    <option value="" selected disabled>Select</option>
+                    <option value="PERSONAL">Personal</option>
+                    <option value="EDUCATION">Education</option>
+                    <option value="MEDICAL">Medical</option>
+                    <option value="VENTURE">Business venture</option>
+                    <option value="HOMEIMPROVEMENT">Home improvement</option>
+                    <option value="DEBTCONSOLIDATION">Debt consolidation</option>
+                  </select>
+                </div>
+                <p class="err" id="err-loan_intent"></p>
+              </div>
+
+              <div class="field">
+                <div class="label-row"><label for="loan_amnt">Loan amount</label></div>
+                <div class="control has-prefix">
+                  <span class="affix prefix">$</span>
+                  <input id="loan_amnt" name="loan_amnt" type="number" inputmode="decimal" min="1" step="any" required placeholder="e.g. 10000" data-msg="Enter an amount greater than 0." aria-describedby="err-loan_amnt">
+                </div>
+                <p class="err" id="err-loan_amnt"></p>
+              </div>
+
+              <div class="field">
+                <div class="label-row"><label for="loan_int_rate">Interest rate</label></div>
+                <div class="control has-suffix">
+                  <input id="loan_int_rate" name="loan_int_rate" type="number" inputmode="decimal" min="0" max="40" step="any" required placeholder="e.g. 11.5" aria-describedby="err-loan_int_rate">
+                  <span class="affix suffix">%</span>
+                </div>
+                <p class="err" id="err-loan_int_rate"></p>
+              </div>
+
+              <div class="field auto">
+                <div class="label-row">
+                  <label for="loan_percent_income">Loan-to-income ratio</label>
+                  <span class="hint">calculated</span>
+                </div>
+                <div class="control">
+                  <input id="loan_percent_income" name="loan_percent_income" type="text" readonly tabindex="-1" placeholder="Amount ÷ income">
+                </div>
+                <p class="err" id="err-loan_percent_income"></p>
+              </div>
+
+              <div class="field span-2">
+                <div class="label-row">
+                  <span class="label" id="lbl-grade">Loan grade</span>
+                  <span class="hint">A is the lowest risk</span>
+                </div>
+                <div class="grades" role="radiogroup" aria-labelledby="lbl-grade">
+                  <input class="sr" type="radio" id="g_a" name="loan_grade" value="A" required><label for="g_a" style="--g:#1FA571">A</label>
+                  <input class="sr" type="radio" id="g_b" name="loan_grade" value="B"><label for="g_b" style="--g:#5DB35A">B</label>
+                  <input class="sr" type="radio" id="g_c" name="loan_grade" value="C"><label for="g_c" style="--g:#A9B246">C</label>
+                  <input class="sr" type="radio" id="g_d" name="loan_grade" value="D"><label for="g_d" style="--g:#E0A93A">D</label>
+                  <input class="sr" type="radio" id="g_e" name="loan_grade" value="E"><label for="g_e" style="--g:#E58A3A">E</label>
+                  <input class="sr" type="radio" id="g_f" name="loan_grade" value="F"><label for="g_f" style="--g:#DE5F40">F</label>
+                  <input class="sr" type="radio" id="g_g" name="loan_grade" value="G"><label for="g_g" style="--g:#C93C3C">G</label>
+                </div>
+                <p class="err" id="err-loan_grade"></p>
+              </div>
+
+            </div>
+          </section>
+
+          <div class="actions">
+            <button class="btn-primary" id="submitBtn" type="submit">
+              <span class="spinner" aria-hidden="true"></span>
+              <span id="btnLabel">Run assessment</span>
+            </button>
+            <button class="btn-text" id="resetBtn" type="button">Clear form</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ============ Result instrument ============ -->
+      <aside class="panel" id="panel" data-state="idle" aria-live="polite" aria-label="Risk assessment">
+        <h2 class="panel-title">Risk assessment</h2>
+
+        <svg class="dial" viewBox="0 0 360 215" role="img" aria-label="Gauge showing the predicted probability of default">
+          <defs>
+            <linearGradient id="dialGrad" gradientUnits="userSpaceOnUse" x1="50" y1="0" x2="310" y2="0">
+              <stop offset="0" stop-color="#3DD6A3"/>
+              <stop offset="0.5" stop-color="#F2B544"/>
+              <stop offset="1" stop-color="#FF6B6B"/>
+            </linearGradient>
+          </defs>
+          <g id="ticks"></g>
+          <path class="track" d="M 50 185 A 130 130 0 0 1 310 185" pathLength="100"/>
+          <path class="fill" id="dialFill" d="M 50 185 A 130 130 0 0 1 310 185" pathLength="100"/>
+          <g class="cutoff" id="cutoff"><line x1="180" y1="43" x2="180" y2="71"/></g>
+          <g class="needle" id="needle">
+            <line class="needle-tail" x1="180" y1="185" x2="180" y2="203"/>
+            <line class="needle-line" x1="180" y1="185" x2="180" y2="72"/>
+          </g>
+          <circle class="hub" cx="180" cy="185" r="8"/>
+        </svg>
+
+        <div class="readout">
+          <div class="big"><span id="probNum">–</span><span class="unit">%</span></div>
+          <p class="caption">probability of default</p>
+        </div>
+
+        <p class="verdict" id="verdict">No assessment yet</p>
+        <p class="explain" id="explain">Fill in the application and select Run assessment. The result appears here.</p>
+
+        <div class="alert" id="alert" role="alert" hidden>
+          <strong>Assessment failed</strong>
+          <span id="alertText"></span>
+        </div>
+        <p class="cold" id="coldNote" hidden>The server was idle and is starting up. The first request can take up to a minute.</p>
+
+        <dl class="stats">
+          <div><dt>Probability</dt><dd id="statProb">–</dd></div>
+          <div><dt>Cut-off</dt><dd id="statThr">–</dd></div>
+          <div><dt>Margin</dt><dd id="statMargin">–</dd></div>
+        </dl>
+        <p class="legend">The needle shows the predicted probability. The amber mark on the dial is the decision cut-off: at or above it, the application is flagged as high risk.</p>
+      </aside>
+
+    </main>
+
+    <footer class="foot">
+      Model output is a statistical estimate. Use it to support a credit decision, not to replace one.
+    </footer>
+  </div>
+
+  <script src="/script.js" defer></script>
+</body>
+</html>
