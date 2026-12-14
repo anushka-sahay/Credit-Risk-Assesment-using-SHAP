@@ -11,6 +11,6 @@ joblib
 scikit-learn
 
 # Uncomment whatever your pickled model/pipeline actually uses:
-# xgboost
+ xgboost
 # lightgbm
 # imbalanced-learn
